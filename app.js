@@ -877,6 +877,8 @@ $('#file').onchange = async e => {
 };
 
 $('#xl').onclick = async () => {
+  if (!window.XLSX) { toast('Chưa tải được thư viện Excel. Hãy kiểm tra file xlsx.full.min.js hoặc kết nối mạng rồi tải lại trang.'); return; }
+  if (!chosen().length) { toast('Chưa có nhóm lớp nào để xuất.'); return; }
   const rows = [['Mã LHP', 'Tên học phần', 'Số TC', 'Thứ', 'Tiết', 'Giờ', 'Phòng', 'Tuần học']];
   chosen().forEach(g => g.s.forEach(p => rows.push([g.id, g.name, g.tc, DN[p.d], p.a + '-' + p.b, tm(p.a, p.b), p.room, [...p.wk].sort((a, b) => a - b).join(',')])));
   rows.splice(1, rows.length - 1, ...rows.slice(1).sort((a, b) => String(a[3]).localeCompare(String(b[3]), 'vi')));
@@ -901,9 +903,16 @@ $('#xl').onclick = async () => {
 $('#pdf').onclick = () => {
   if (window.claude) {
     toast('Để lưu PDF, dùng nút Export → PDF trên thanh công cụ của artifact.');
-  } else {
-    window.print();
+    return;
   }
+  const ch = chosen();
+  if (!ch.length) { toast('Chưa có nhóm lớp nào để xuất.'); return; }
+  const planName = (typeof PL !== 'undefined' && PL) ? PN[PL.act] : 'Lịch chính thức';
+  $('#print-head').innerHTML = `<h2>Thời khóa biểu · ${esc(code)}</h2><p>${esc(planName)}${W ? ' · Tuần ' + esc(W) : ''}</p>`;
+  const rows = ch.flatMap(g => g.s.map(p => `<tr><td>${esc(g.id)}</td><td>${esc(g.name)}</td><td>${esc(DN[p.d])}</td><td>T${p.a}–${p.b} (${tm(p.a, p.b)})</td><td>${esc(p.room)}</td><td>${esc([...p.wk].sort((x, y) => x - y)[0] || '')}–${esc([...p.wk].sort((x, y) => y - x)[0] || '')}</td></tr>`));
+  $('#print-list').innerHTML = `<table><thead><tr><th>Mã lớp học phần</th><th>Môn học</th><th>Thứ</th><th>Tiết (giờ)</th><th>Phòng</th><th>Tuần</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
+  toast('Trong hộp thoại in, chọn “Lưu thành PDF” ở mục Máy in.');
+  setTimeout(() => window.print(), 250);
 };
 
 // Sidebar Tabs Navigation

@@ -929,3 +929,20 @@ details summary { cursor: pointer; font-weight: 600; font-size: 13px; color: var
   .wrap { overflow: visible; box-shadow: none; }
   .blk { box-shadow: none; animation: none; }
 }
+
+
+/* ---- In / xuất PDF ---- */
+.print-only { display: none; }
+@page { size: A4 landscape; margin: 10mm; }
+@media print {
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .print-only { display: block !important; color: #0a1324; }
+  .print-head h2 { margin: 0 0 2px; font-size: 18px; }
+  .print-head p { margin: 0 0 8px; font-size: 12px; }
+  #grid .tt { min-width: 0 !important; }
+  .wrap { zoom: 0.8; break-inside: avoid; }
+  .print-list { margin-top: 12px; break-before: page; }
+  .print-list table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  .print-list th, .print-list td { border: 1px solid #c5ccd8; padding: 4px 6px; text-align: left; }
+  .print-list th { background: #eef1f6; }
+}
