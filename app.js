@@ -267,7 +267,7 @@ function drawGrid(ch, bad) {
     body[d] = it.map(o => {
       const { x, p } = o;
       const delay = Math.min(idx++ * 18, 220);
-      return `<div class='blk${bad.has(x.id) ? ' bad' : ''}${o.r ? ' late' : ''}' title='${esc(x.name + ' · ' + x.id + ' · T' + p.a + '–' + p.b + ' (' + tm(p.a, p.b) + ') · ' + p.room + ' · ' + wkt(x))}' style='top:${(p.a - 1) * 40}px;height:${(p.b - p.a + 1) * 40 - 2}px;left:calc(${o.l * 100 / o.n}% + 3px);right:auto;width:calc(${100 / o.n}% - 6px);--h:${hue(x.name)};--o:${op(o.r)};animation-delay:${delay}ms'><b>${esc(x.name)}</b><span class='lhp'>${esc(x.id)}</span><span class='sm'>T${p.a}–${p.b} · ${tm(p.a, p.b)} · ${esc(p.room)}</span><span class='sm'>${ph.length > 1 ? 'Đợt ' + (o.r + 1) + ' · ' : ''}${wkt(x)}</span></div>`;
+      return `<div class='blk${bad.has(x.id) ? ' bad' : ''}${o.r ? ' late' : ''}' data-g='${esc(x.id)}' data-s='${x.s.indexOf(p)}' tabindex='0' role='button' title='${esc(x.name + ' · ' + x.id + ' · T' + p.a + '–' + p.b + ' (' + tm(p.a, p.b) + ') · ' + p.room + ' · ' + wkt(x))}' style='top:${(p.a - 1) * 40}px;height:${(p.b - p.a + 1) * 40 - 2}px;left:calc(${o.l * 100 / o.n}% + 3px);right:auto;width:calc(${100 / o.n}% - 6px);--h:${hue(x.name)};--o:${op(o.r)};animation-delay:${delay}ms'><b>${esc(x.name)}</b><span class='lhp'>${esc(x.id)}</span><span class='sm'>T${p.a}–${p.b} · ${tm(p.a, p.b)} · ${esc(p.room)}</span><span class='sm'>${ph.length > 1 ? 'Đợt ' + (o.r + 1) + ' · ' : ''}${wkt(x)}</span></div>`;
     }).join('');
   });
   const tpl = dys.map(d => `minmax(${132 * cols[d]}px,${cols[d]}fr)`).join(' ');
@@ -952,3 +952,90 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
 
 (async () => { try { if (window.claude && claude.use) dl = await claude.use('downloads'); } catch (e) {} })();
 loadSheet(Object.keys(SH)[0]);
+
+
+// ---------- Chi tiết môn học: bấm vào một ô trên thời khóa biểu ----------
+let infoFrom = null;
+const rangeTxt = set => {
+  const w = [...set].sort((a, b) => a - b), out = [];
+  for (let i = 0; i < w.length; i++) {
+    let k = i;
+    while (k + 1 < w.length && w[k + 1] === w[k] + 1) k++;
+    out.push(k > i ? `${w[i]}–${w[k]}` : `${w[i]}`);
+    i = k;
+  }
+  return out.join(', ');
+};
+function showInfo(gid, si, from) {
+  const ch = chosen();
+  const g = ch.find(x => x.id === gid);
+  if (!g) return;
+  const cur = g.s[si] || g.s[0];
+  const others = ch.filter(o => o.id !== g.id && gc(g, o));
+  const allW = new Set(g.s.flatMap(p => [...p.wk]));
+  const hol = [];
+  if (HD) g.s.forEach(p => [...p.wk].sort((a, b) => a - b).forEach(w => {
+    const n = holAt(w, p.d);
+    if (n) hol.push(`${DN[p.d]} ${dm(dateOf(w, p.d))} (tuần ${w}): ${n}`);
+  }));
+  const rows = g.s.map(p => {
+    const w = [...p.wk].sort((a, b) => a - b);
+    const dates = HD && w.length ? `<span class="info-sub">Từ ${dm(dateOf(w[0], p.d))} đến ${dm(dateOf(w[w.length - 1], p.d))}</span>` : '';
+    return `<li class="${p === cur ? 'now' : ''}"><b>${esc(DN[p.d])}</b> · Tiết ${p.a}–${p.b} (${tm(p.a, p.b)}) · Phòng <b>${esc(p.room)}</b><span class="info-sub">Tuần ${esc(rangeTxt(p.wk))}</span>${dates}</li>`;
+  }).join('');
+  $('#info').innerHTML = `<div class="dlg dlg-info" role="dialog" aria-modal="true" aria-labelledby="info-t">
+    <button type="button" class="info-x" data-info="close" aria-label="Đóng">✕</button>
+    <span class="info-kicker">Chi tiết học phần</span>
+    <h2 id="info-t">${esc(g.name)}</h2>
+    <div class="info-code"><code>${esc(g.id)}</code><button type="button" data-info="copy" data-code="${esc(g.id)}">Sao chép mã</button></div>
+    <dl class="info-grid">
+      <div><dt>Số tín chỉ</dt><dd>${esc(g.tc)}</dd></div>
+      <div><dt>Nhóm</dt><dd>${esc(num(g))}</dd></div>
+      <div><dt>Mã học phần</dt><dd>${esc(g.mh)}</dd></div>
+      <div><dt>Thời gian học</dt><dd>${allW.size} tuần (${esc(rangeTxt(allW))})</dd></div>
+    </dl>
+    <h3>Lịch học</h3>
+    <ul class="info-list">${rows}</ul>
+    ${hol.length ? `<h3>Buổi rơi vào ngày nghỉ lễ</h3><ul class="info-hol">${hol.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
+    ${others.length ? `<div class="info-warn">Đang trùng lịch với: ${others.map(o => esc(o.name)).join(', ')}</div>` : ''}
+    <div class="bt"><button type="button" class="pri" data-info="close">Đóng</button></div>
+  </div>`;
+  infoFrom = from || null;
+  $('#info').hidden = false;
+  const x = $('#info .info-x');
+  if (x) x.focus();
+}
+function closeInfo() {
+  $('#info').hidden = true;
+  $('#info').innerHTML = '';
+  if (infoFrom && document.contains(infoFrom)) infoFrom.focus();
+  infoFrom = null;
+}
+function copyText(t) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(t).then(() => toast('Đã sao chép mã ' + t), () => copyFallback(t));
+  } else copyFallback(t);
+}
+function copyFallback(t) {
+  const a = document.createElement('textarea');
+  a.value = t; a.style.position = 'fixed'; a.style.opacity = '0';
+  document.body.appendChild(a); a.select();
+  try { document.execCommand('copy'); toast('Đã sao chép mã ' + t); } catch (e) { toast('Không sao chép được, hãy chọn và sao chép thủ công.'); }
+  a.remove();
+}
+$('#grid').addEventListener('click', e => {
+  const b = e.target.closest('.blk');
+  if (b) showInfo(b.dataset.g, +b.dataset.s, b);
+});
+$('#grid').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const b = e.target.closest('.blk');
+  if (!b) return;
+  e.preventDefault();
+  showInfo(b.dataset.g, +b.dataset.s, b);
+});
+$('#info').addEventListener('click', e => {
+  if (e.target === $('#info') || e.target.closest('[data-info="close"]')) closeInfo();
+  else { const c = e.target.closest('[data-info="copy"]'); if (c) copyText(c.dataset.code); }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#info').hidden) closeInfo(); });
